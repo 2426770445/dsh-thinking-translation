@@ -41,13 +41,18 @@
         "category": "ui",
         "keywords": [
           "翻译",
+          "中英",
+          "中英对照",
+          "中文",
           "translate",
           "translation",
+          "translator",
           "thinking",
           "reasoning",
           "cot",
-          "中文",
-          "bilingual"
+          "chain-of-thought",
+          "bilingual",
+          "双语"
         ],
         "labels": [],
         "sortKeys": {}
