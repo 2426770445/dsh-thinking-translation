@@ -33,14 +33,15 @@ Thinking ▸ The user wants a SQL migration that keeps the old index usable …
 ## Install
 
 ```bash
-# from npm
-dsh plugin --profile web add dsh-thinking-translation
+# from the release tarball (works today)
+dsh plugin --profile web add \
+  https://github.com/2426770445/dsh-thinking-translation/releases/download/v1.0.0/dsh-thinking-translation-1.0.0.tgz
 
 # from a git checkout
 dsh plugin --profile web add github:2426770445/dsh-thinking-translation
 
-# from a local directory (development)
-dsh plugin --profile web add link:/absolute/path/to/dsh-thinking-translation
+# from npm (once the package is published)
+dsh plugin --profile web add dsh-thinking-translation
 ```
 
 `dsh plugin add` installs the package and appends it to `dsh.profile.bundles`
