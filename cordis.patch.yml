@@ -1,0 +1,19 @@
+# Bundle patch for dsh-thinking-translated.
+#
+# A top-level YAML array of loader patch entries — the format `dsh` composes
+# when it boots a profile: every bundle listed in `dsh.profile.bundles`
+# contributes its patch list, applied in bundle order over the profile root
+# (after dsh-base / dsh-web-app, before the profile's own cordis.patch.yml).
+#
+# The single row mounts the node half as a host plugin. `name` is a bare
+# package name resolved through the profile's node_modules (or the dsh
+# installation), so the same manifest works for an npm install, a
+# `dsh plugin add github:...` checkout and a `link:` development copy.
+#
+# The browser half joins the client module graph on its own: this package's
+# manifest declares `dsh.client` (platform: web) and exports "./client", so
+# dsh-client-modules serves that bundle into the browser. No second row is
+# needed.
+- insert:
+    - id: thinking-translated
+      name: dsh-thinking-translated

@@ -1,0 +1,75 @@
+{
+  "name": "dsh-thinking-translated",
+  "version": "1.0.0",
+  "description": "Translate the model's thinking (reasoning / CoT) into your own language, in place, inside DeepSeek Harness. 把模型的思考过程就地翻译成中文（或任意目标语言）。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "assets/icon-512.png",
+    "packages/thinking-translated-host/lib",
+    "packages/thinking-translated-host/package.json",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "cordis",
+    "translation",
+    "reasoning",
+    "chain-of-thought",
+    "cot",
+    "thinking",
+    "chinese",
+    "i18n"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/2426770445/dsh-thinking-translated"
+  },
+  "homepage": "https://github.com/2426770445/dsh-thinking-translated#readme",
+  "bugs": {
+    "url": "https://github.com/2426770445/dsh-thinking-translated/issues"
+  },
+  "dsh": {
+    "displayName": "思考翻译 / Thinking Translator",
+    "description": "把模型展开的思考过程就地翻译成中文，随时可切回原文；不改动模型输出，不写入会话内容。Translate expanded reasoning text in place and switch back to the original at any time.",
+    "engines": {
+      "dsh": ">=0.2.0-rc.2 <0.3.0"
+    },
+    "homepage": "https://github.com/2426770445/dsh-thinking-translated",
+    "repository": "https://github.com/2426770445/dsh-thinking-translated",
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    },
+    "marketplace": {
+      "profiles": ["web", "desktop"],
+      "requiresBuildApproval": false,
+      "requiresRestart": true,
+      "manualSteps": false
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
