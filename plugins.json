@@ -1,0 +1,41 @@
+{
+  "name": "思考翻译 · Thinking Translation",
+  "url": "https://github.com/2426770445/dsh-thinking-translation",
+  "updated": "2026-12-04",
+  "count": 1,
+  "categories": {
+    "ui": {
+      "zh": "界面",
+      "en": "Interface"
+    }
+  },
+  "plugins": [
+    {
+      "name": "思考翻译 · dsh-thinking-translation",
+      "owner": "2426770445",
+      "url": "https://github.com/2426770445/dsh-thinking-translation",
+      "page": "https://github.com/2426770445/dsh-thinking-translation",
+      "category": "ui",
+      "description": {
+        "en": "翻译 / translate / translation plugin for DeepSeek Harness: translates the expanded reasoning (thinking / chain-of-thought) text into Chinese or any target language in place, with one toggle back to the original. Uses the free Bing or Google endpoint, no API key, no billing, cached per fragment.",
+        "zh": "翻译插件：把 DeepSeek Harness 展开的思考过程（reasoning / thinking / 思维链）正文就地翻译成中文或其他目标语言，一键切回原文。用免费的 Bing 或 Google 接口，不需要 API Key、不产生计费，按段落缓存译文；支持思维链中英对照阅读。"
+      },
+      "npm": null,
+      "git": "git+https://github.com/2426770445/dsh-thinking-translation.git#cf02513715fda857482dd58a40d774df892d3131",
+      "install": "git+https://github.com/2426770445/dsh-thinking-translation.git#cf02513715fda857482dd58a40d774df892d3131",
+      "keywords": [
+        "翻译",
+        "中英",
+        "中英对照",
+        "中文",
+        "translate",
+        "translation",
+        "thinking",
+        "reasoning",
+        "cot",
+        "bilingual"
+      ],
+      "added": "2026-12-04"
+    }
+  ]
+}
