@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "title": {
+    "en": "dsh-thinking-translation",
+    "zh": "思考翻译 · dsh-thinking-translation"
+  },
+  "description": {
+    "en": "Translate the expanded reasoning text in place, with one click back to the original.",
+    "zh": "把展开的思考正文就地翻译成中文，一键切回原文。"
+  },
+  "metadata": {
+    "categories": {
+      "ui": {
+        "title": {
+          "en": "Interface",
+          "zh": "界面"
+        }
+      },
+      "tools": {
+        "title": {
+          "en": "Tools",
+          "zh": "工具"
+        }
+      }
+    },
+    "labels": {},
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "dsh-thinking-translation",
+      "title": {
+        "en": "Thinking Translation",
+        "zh": "思考翻译"
+      },
+      "description": {
+        "en": "翻译 / translate / translation plugin for DeepSeek Harness: translates the expanded reasoning (thinking / chain-of-thought) text into Chinese or any target language in place, with one toggle back to the original. Uses the free Bing or Google endpoint — no API key, no billing, cached per fragment.",
+        "zh": "翻译插件：把 DeepSeek Harness 展开的思考过程（reasoning / thinking / 思维链）正文就地翻译成中文或其他目标语言，一键切回原文。用免费的 Bing 或 Google 接口，不需要 API Key、不产生计费，按段落缓存译文；支持思维链中英对照阅读。"
+      },
+      "icon": "https://2426770445.github.io/dsh-thinking-translation/assets/icon-512.png",
+      "author": "2426770445",
+      "homepage": "https://github.com/2426770445/dsh-thinking-translation",
+      "repository": {
+        "url": "https://github.com/2426770445/dsh-thinking-translation"
+      },
+      "metadata": {
+        "category": "ui",
+        "keywords": [
+          "翻译",
+          "translate",
+          "translation",
+          "thinking",
+          "reasoning",
+          "cot",
+          "中文",
+          "bilingual"
+        ],
+        "labels": [],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1796349600,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/2426770445/dsh-thinking-translation",
+            "commit": "cf02513715fda857482dd58a40d774df892d3131"
+          },
+          "engines": {
+            "dsh": ">=0.2.0-rc.2 <0.3.0"
+          }
+        }
+      ]
+    }
+  ]
+}
