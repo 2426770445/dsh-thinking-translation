@@ -1,6 +1,6 @@
-# dsh-thinking-translated — 思考翻译插件
+# dsh-thinking-translation — 思考翻译插件
 
-让模型的**思考过程**直接显示成中文。`dsh-thinking-translated` 把每条回复里展开的思考就地翻译，
+让模型的**思考过程**直接显示成中文。`dsh-thinking-translation` 把每条回复里展开的思考就地翻译，
 原文一键可切换回来，流式输出时也能边生成边翻译。
 
 > English docs: [README.md](./README.md)
@@ -27,13 +27,13 @@ Thinking ▸ The user wants a SQL migration that keeps the old index usable …
 
 ```bash
 # 从 npm
-dsh plugin --profile web add dsh-thinking-translated
+dsh plugin --profile web add dsh-thinking-translation
 
 # 从 git 仓库
-dsh plugin --profile web add github:2426770445/dsh-thinking-translated
+dsh plugin --profile web add github:2426770445/dsh-thinking-translation
 
 # 本地目录（开发用）
-dsh plugin --profile web add link:/absolute/path/to/dsh-thinking-translated
+dsh plugin --profile web add link:/absolute/path/to/dsh-thinking-translation
 ```
 
 因为包清单里声明了 `dsh.bundle.patch`，`dsh plugin add` 会在安装的同时把它
@@ -54,7 +54,7 @@ dsh plugin --profile web add link:/absolute/path/to/dsh-thinking-translated
 | 思考流式输出时自动翻译 | 开 | 关掉则只在手动操作时翻译 |
 | 默认显示译文 | 开 | 关掉则先显示原文，需要时再切译文 |
 
-偏好存在 `<dsh home>/thinking-translated.json` —— 一个小 JSON 文件，删掉无副作用，也可以
+偏好存在 `<dsh home>/thinking-translation.json` —— 一个小 JSON 文件，删掉无副作用，也可以
 直接拷到别的机器上。
 
 ## 接口
@@ -63,11 +63,11 @@ dsh plugin --profile web add link:/absolute/path/to/dsh-thinking-translated
 
 | 路由 | 方法 | 用途 |
 | --- | --- | --- |
-| `/api/thinking-translated/health` | GET | 返回 `{ ok, data: { version, providers } }` |
-| `/api/thinking-translated/prefs` | GET / POST | 读取或合并写入偏好文档 |
-| `/api/thinking-translated/translate` | POST | `{ text, provider?, targetLanguage? }` → `{ text, provider, targetLanguage, cached }` |
+| `/api/thinking-translation/health` | GET | 返回 `{ ok, data: { version, providers } }` |
+| `/api/thinking-translation/prefs` | GET / POST | 读取或合并写入偏好文档 |
+| `/api/thinking-translation/translate` | POST | `{ text, provider?, targetLanguage? }` → `{ text, provider, targetLanguage, cached }` |
 
-非 `GET` 请求必须带 `x-dsh-plugin: thinking-translated`；任何请求只要 `Origin` / `Referer`
+非 `GET` 请求必须带 `x-dsh-plugin: thinking-translation`；任何请求只要 `Origin` / `Referer`
 与它到达时的 `Host` 不一致都会被拒绝。响应统一为
 `{ ok: true, data }` 或 `{ ok: false, error: { code, message } }`，错误码包括
 `EMPTY_TEXT`、`TEXT_LIMIT`、`UNKNOWN_PROVIDER`、`CSRF_HEADER_REQUIRED`、
@@ -80,12 +80,12 @@ dsh plugin --profile web add link:/absolute/path/to/dsh-thinking-translated
   因此只替换思考正文，不碰其它槽位；卸载后官方渲染立刻回来。
 - 与官方 `@deepseek-ai/dsh-experimental-cot-translation` bundle 会争同一个思考正文槽位，
   两者只留一个。本插件不依赖它、不 import 它，也不需要它。
-- 无构建步骤：`index.js`、`client.js`、`packages/thinking-translated-host/lib/` 都是可直接加载的 ESM。
+- 无构建步骤：`index.js`、`client.js`、`packages/thinking-translation-host/lib/` 都是可直接加载的 ESM。
 
 ## 卸载
 
 ```bash
-dsh plugin --profile web remove dsh-thinking-translated
+dsh plugin --profile web remove dsh-thinking-translation
 ```
 
 卸载后思考正文立刻回落到官方渲染器，偏好文件可删可留。

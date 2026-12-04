@@ -1,9 +1,9 @@
 /**
- * Node half of the dsh-thinking-translated bundle — a byte-stable loader shim.
+ * Node half of the dsh-thinking-translation bundle — a byte-stable loader shim.
  *
- * Mounted by the loader row `thinking-translated` (see cordis.patch.yml) in the host plane
+ * Mounted by the loader row `thinking-translation` (see cordis.patch.yml) in the host plane
  * of the profile process. All real logic lives in
- * ./packages/thinking-translated-host/lib/index.js ("the impl").
+ * ./packages/thinking-translation-host/lib/index.js ("the impl").
  *
  * WHY A SHIM WITH A CONTENT-HASHED DYNAMIC IMPORT:
  *
@@ -34,7 +34,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 /** Implementation module, resolved next to this (possibly cached) shim. */
-const IMPL_URL = new URL('./packages/thinking-translated-host/lib/index.js', import.meta.url);
+const IMPL_URL = new URL('./packages/thinking-translation-host/lib/index.js', import.meta.url);
 
 /**
  * Import the impl, cache-busted by its own content hash. Falls back to the
@@ -68,16 +68,16 @@ export const inject = ['webServer'];
  * @param {import('@deepseek-ai/cordis').Context} ctx
  */
 export async function apply(ctx) {
-  // Anti-duplicate: thinkingTranslatedHost is the service this plugin itself provides, so it
+  // Anti-duplicate: thinkingTranslationHost is the service this plugin itself provides, so it
   // must not be declared in `inject`. ctx.get() is the safe, non-throwing
   // accessor (it does not trip cordis property guards).
-  if (ctx.get('thinkingTranslatedHost')) return;
+  if (ctx.get('thinkingTranslationHost')) return;
   const mod = await loadImpl();
   // Re-check after the await: a concurrent apply may have mounted meanwhile.
-  if (ctx.get('thinkingTranslatedHost')) return;
+  if (ctx.get('thinkingTranslationHost')) return;
   // NOTE: deliberately NOT returned. A returned fiber is a thenable whose
   // resolved value is the fiber object itself, which cordis's effect collector
   // rejects with "Invalid effect" at boot; returning undefined keeps the
   // battle-tested pre-shim behaviour.
-  ctx.plugin(mod.ThinkingTranslatedHost);
+  ctx.plugin(mod.ThinkingTranslationHost);
 }

@@ -1,5 +1,5 @@
 /**
- * dsh-thinking-translated — browser half.
+ * dsh-thinking-translation — browser half.
  *
  * Hand-written `__ModuleLoader__` package shell (same shape as every other DSH
  * client plugin): executing this file only REGISTERS a factory; every side
@@ -10,10 +10,10 @@
  *   - replaces the expanded reasoning body with a translator-aware renderer
  *     (`conversation.chat.reasoning.body`, priority 10 < the shipped 100);
  *   - translates paragraph by paragraph through the Host half's
- *     `POST /api/thinking-translated/translate`, keeping the untranslated tail intact while
+ *     `POST /api/thinking-translation/translate`, keeping the untranslated tail intact while
  *     the model is still streaming;
  *   - always keeps the original one click away;
- *   - adds a `thinking-translated` settings section that writes the preference document.
+ *   - adds a `thinking-translation` settings section that writes the preference document.
  *
  * NOTE: deliberately NOT using the slot registry's `locale` option — a missing
  * locale service must never leave this fiber INACTIVE. Dictionaries are
@@ -21,7 +21,7 @@
  * built-in table otherwise.
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-thinking-translated',
+  id: 'dsh-thinking-translation',
   factory: (require) => {
     'use strict';
     const module = { exports: {} };
@@ -35,10 +35,10 @@ window.__ModuleLoader__.load({
     /*  Constants                                                        */
     /* ---------------------------------------------------------------- */
 
-    const API = '/api/thinking-translated';
-    const NS = 'thinking-translated';
+    const API = '/api/thinking-translation';
+    const NS = 'thinking-translation';
     const PLUGIN_HEADER = 'x-dsh-plugin';
-    const PLUGIN_HEADER_VALUE = 'thinking-translated';
+    const PLUGIN_HEADER_VALUE = 'thinking-translation';
     const SLOT_BODY = 'conversation.chat.reasoning.body';
     const SLOT_CONTENT = 'conversation.chat.reasoning.content';
     const SLOT_SETTINGS = 'settings.section';
@@ -123,7 +123,7 @@ window.__ModuleLoader__.load({
       if (!service || typeof service.register !== 'function') return;
       try {
         const dispose = service.register(NS, MESSAGES);
-        ctx.effect?.(() => dispose, 'thinking-translated: locale dictionaries');
+        ctx.effect?.(() => dispose, 'thinking-translation: locale dictionaries');
       } catch {
         // A twin instance may already own the namespace; `bind` still resolves
         // the same dictionaries, so fall through and probe below.
@@ -161,7 +161,7 @@ window.__ModuleLoader__.load({
       try {
         body = await response.json();
       } catch {
-        throw new Error(`thinking-translated: ${path} returned non-JSON (${String(response.status)})`);
+        throw new Error(`thinking-translation: ${path} returned non-JSON (${String(response.status)})`);
       }
       if (!response.ok || body?.ok !== true) {
         const message = body?.error?.message ?? `request failed (${String(response.status)})`;
@@ -369,7 +369,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'cz-plain' }, text);
     }
 
-    function ThinkingTranslatedBody(props) {
+    function ThinkingTranslationBody(props) {
       const { text, running } = props;
       const [preferences, setPreferences] = useState(undefined);
       const [state, setState] = useState({ text: text ?? '', pending: false, failed: false, translated: false });
@@ -437,9 +437,9 @@ window.__ModuleLoader__.load({
         'div',
         {
           className: 'cz-root',
-          'data-thinking-translated': 'true',
-          'data-thinking-translated-state': state.failed ? 'failed' : state.pending ? 'pending' : 'ready',
-          'data-thinking-translated-view': viewIsOriginal ? 'original' : 'translated',
+          'data-thinking-translation': 'true',
+          'data-thinking-translation-state': state.failed ? 'failed' : state.pending ? 'pending' : 'ready',
+          'data-thinking-translation-view': viewIsOriginal ? 'original' : 'translated',
         },
         h(
           'div',
@@ -489,7 +489,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ThinkingTranslatedSettings() {
+    function ThinkingTranslationSettings() {
       const [draft, setDraft] = useState(undefined);
       const [status, setStatus] = useState('idle');
 
@@ -636,10 +636,10 @@ window.__ModuleLoader__.load({
 
     function injectStyles() {
       if (typeof document === 'undefined') return;
-      if (document.querySelector('style[data-plugin="dsh-thinking-translated"]') !== null) return;
+      if (document.querySelector('style[data-plugin="dsh-thinking-translation"]') !== null) return;
       const element = document.createElement('style');
-      element.setAttribute('data-plugin', 'dsh-thinking-translated');
-      element.setAttribute('data-plugin-css', 'dsh-thinking-translated');
+      element.setAttribute('data-plugin', 'dsh-thinking-translation');
+      element.setAttribute('data-plugin-css', 'dsh-thinking-translation');
       element.textContent = CSS;
       document.head.append(element);
     }
@@ -653,18 +653,18 @@ window.__ModuleLoader__.load({
       attachLocale(ctx);
 
       ctx.slots.inject(SLOT_BODY, () =>
-        ctx.slots.register({ name: SLOT_BODY, priority: BODY_PRIORITY }, ThinkingTranslatedBody),
+        ctx.slots.register({ name: SLOT_BODY, priority: BODY_PRIORITY }, ThinkingTranslationBody),
       );
 
       ctx.slots.inject(SLOT_SETTINGS, () =>
         ctx.slots.register(
           {
             name: SLOT_SETTINGS,
-            id: 'thinking-translated',
+            id: 'thinking-translation',
             order: SETTINGS_ORDER,
             label: () => t('title'),
           },
-          ThinkingTranslatedSettings,
+          ThinkingTranslationSettings,
         ),
       );
     }
@@ -675,8 +675,8 @@ window.__ModuleLoader__.load({
      * leave this fiber INACTIVE. `attachLocale` probes it through `ctx.get`.
      */
     exports.inject = ['slots'];
-    exports.ThinkingTranslatedBody = ThinkingTranslatedBody;
-    exports.ThinkingTranslatedSettings = ThinkingTranslatedSettings;
+    exports.ThinkingTranslationBody = ThinkingTranslationBody;
+    exports.ThinkingTranslationSettings = ThinkingTranslationSettings;
     exports.reasoningFragments = reasoningFragments;
 
     return module.exports;

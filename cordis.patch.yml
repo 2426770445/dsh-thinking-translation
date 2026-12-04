@@ -1,4 +1,4 @@
-# Bundle patch for dsh-thinking-translated.
+# Bundle patch for dsh-thinking-translation.
 #
 # A top-level YAML array of loader patch entries — the format `dsh` composes
 # when it boots a profile: every bundle listed in `dsh.profile.bundles`
@@ -15,5 +15,5 @@
 # dsh-client-modules serves that bundle into the browser. No second row is
 # needed.
 - insert:
-    - id: thinking-translated
-      name: dsh-thinking-translated
+    - id: thinking-translation
+      name: dsh-thinking-translation

@@ -1,5 +1,5 @@
 {
-  "name": "dsh-thinking-translated",
+  "name": "dsh-thinking-translation",
   "version": "1.0.0",
   "description": "Translate the model's thinking (reasoning / CoT) into your own language, in place, inside DeepSeek Harness. 把模型的思考过程就地翻译成中文（或任意目标语言）。",
   "type": "module",
@@ -16,8 +16,8 @@
     "cordis.patch.yml",
     "icon.svg",
     "assets/icon-512.png",
-    "packages/thinking-translated-host/lib",
-    "packages/thinking-translated-host/package.json",
+    "packages/thinking-translation-host/lib",
+    "packages/thinking-translation-host/package.json",
     "README.md",
     "README.zh.md",
     "LICENSE"
@@ -38,11 +38,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/2426770445/dsh-thinking-translated"
+    "url": "https://github.com/2426770445/dsh-thinking-translation"
   },
-  "homepage": "https://github.com/2426770445/dsh-thinking-translated#readme",
+  "homepage": "https://github.com/2426770445/dsh-thinking-translation#readme",
   "bugs": {
-    "url": "https://github.com/2426770445/dsh-thinking-translated/issues"
+    "url": "https://github.com/2426770445/dsh-thinking-translation/issues"
   },
   "dsh": {
     "displayName": "思考翻译 / Thinking Translator",
@@ -50,8 +50,8 @@
     "engines": {
       "dsh": ">=0.2.0-rc.2 <0.3.0"
     },
-    "homepage": "https://github.com/2426770445/dsh-thinking-translated",
-    "repository": "https://github.com/2426770445/dsh-thinking-translated",
+    "homepage": "https://github.com/2426770445/dsh-thinking-translation",
+    "repository": "https://github.com/2426770445/dsh-thinking-translation",
     "bundle": {
       "patch": "./cordis.patch.yml"
     },

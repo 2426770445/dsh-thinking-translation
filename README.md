@@ -1,6 +1,6 @@
-# dsh-thinking-translated — Thinking Translator for DeepSeek Harness
+# dsh-thinking-translation — Thinking Translator for DeepSeek Harness
 
-Read the model's **thinking** in your own language. `dsh-thinking-translated` translates the
+Read the model's **thinking** in your own language. `dsh-thinking-translation` translates the
 expanded reasoning of every reply **in place**, keeps the original one click
 away, and works while the reasoning is still streaming.
 
@@ -34,13 +34,13 @@ Thinking ▸ The user wants a SQL migration that keeps the old index usable …
 
 ```bash
 # from npm
-dsh plugin --profile web add dsh-thinking-translated
+dsh plugin --profile web add dsh-thinking-translation
 
 # from a git checkout
-dsh plugin --profile web add github:2426770445/dsh-thinking-translated
+dsh plugin --profile web add github:2426770445/dsh-thinking-translation
 
 # from a local directory (development)
-dsh plugin --profile web add link:/absolute/path/to/dsh-thinking-translated
+dsh plugin --profile web add link:/absolute/path/to/dsh-thinking-translation
 ```
 
 `dsh plugin add` installs the package and appends it to `dsh.profile.bundles`
@@ -62,7 +62,7 @@ search **Thinking Translator** or **思考翻译**.
 | Translate automatically as reasoning streams | on | off = manual only |
 | Show the translation first | on | off = original first, translation on demand |
 
-Preferences live in `<dsh home>/thinking-translated.json` — one small JSON file, safe to
+Preferences live in `<dsh home>/thinking-translation.json` — one small JSON file, safe to
 delete, safe to copy between machines.
 
 ## Endpoints
@@ -72,11 +72,11 @@ session cookie and a CSRF header:
 
 | Route | Method | Purpose |
 | --- | --- | --- |
-| `/api/thinking-translated/health` | GET | `{ ok, data: { version, providers } }` |
-| `/api/thinking-translated/prefs` | GET / POST | read or merge-write the preference document |
-| `/api/thinking-translated/translate` | POST | `{ text, provider?, targetLanguage? }` → `{ text, provider, targetLanguage, cached }` |
+| `/api/thinking-translation/health` | GET | `{ ok, data: { version, providers } }` |
+| `/api/thinking-translation/prefs` | GET / POST | read or merge-write the preference document |
+| `/api/thinking-translation/translate` | POST | `{ text, provider?, targetLanguage? }` → `{ text, provider, targetLanguage, cached }` |
 
-Non-`GET` requests must send `x-dsh-plugin: thinking-translated`, and every request whose
+Non-`GET` requests must send `x-dsh-plugin: thinking-translation`, and every request whose
 `Origin` / `Referer` disagrees with the `Host` it arrived on is refused.
 Responses are always `{ ok: true, data }` or
 `{ ok: false, error: { code, message } }`; error codes are `EMPTY_TEXT`,
@@ -92,13 +92,13 @@ Responses are always `{ ok: true, data }` or
 - Coexists with the official `@deepseek-ai/dsh-experimental-cot-translation`
   bundle only if you disable one of them: both want the same reasoning body.
   This plugin does not depend on it, does not import it, and does not need it.
-- No build step: `index.js`, `client.js` and `packages/thinking-translated-host/lib/` ship as
+- No build step: `index.js`, `client.js` and `packages/thinking-translation-host/lib/` ship as
   plain ESM.
 
 ## Uninstall
 
 ```bash
-dsh plugin --profile web remove dsh-thinking-translated
+dsh plugin --profile web remove dsh-thinking-translation
 ```
 
 The reasoning body falls back to the shipped renderer immediately; the

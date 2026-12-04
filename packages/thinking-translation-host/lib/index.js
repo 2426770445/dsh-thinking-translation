@@ -1,11 +1,11 @@
 /**
- * dsh-thinking-translated — host half.
+ * dsh-thinking-translation — host half.
  *
- * Provides the `thinkingTranslatedHost` service:
+ * Provides the `thinkingTranslationHost` service:
  *   - translation backends (Bing edge / Google gtx / any compatible endpoint)
  *   - a small bounded cache keyed by provider + target + source text
- *   - HTTP routes under /api/thinking-translated/* used by the browser half
- *   - preference persistence in the profile home (thinking-translated.json)
+ *   - HTTP routes under /api/thinking-translation/* used by the browser half
+ *   - preference persistence in the profile home (thinking-translation.json)
  *
  * Deliberately self-contained: no dependency on any experimental DSH package,
  * so the bundle installs and runs on any 0.2.x profile.
@@ -41,11 +41,11 @@ const SERVICE_INIT = ServiceClass.init ?? Symbol.for('cordis.init');
 /*  Constants                                                          */
 /* ------------------------------------------------------------------ */
 
-const ROUTE_PREFIX = '/api/thinking-translated';
+const ROUTE_PREFIX = '/api/thinking-translation';
 const PLUGIN_HEADER = 'x-dsh-plugin';
-const PLUGIN_HEADER_VALUE = 'thinking-translated';
+const PLUGIN_HEADER_VALUE = 'thinking-translation';
 
-/** Default shape written to thinking-translated.json and returned by GET /prefs. */
+/** Default shape written to thinking-translation.json and returned by GET /prefs. */
 const DEFAULT_PREFERENCES = Object.freeze({
   provider: 'bing',
   targetLanguage: 'zh-Hans',
@@ -97,7 +97,7 @@ function preferencesPath(ctx) {
   if (typeof home !== 'string' || home === '') {
     home = process.env.DSH_HOME ?? join(homedir(), '.dsh');
   }
-  return join(home, 'thinking-translated.json');
+  return join(home, 'thinking-translation.json');
 }
 
 /** Normalise an operator-entered language code into the provider form. */
@@ -270,15 +270,15 @@ async function readJsonBody(req) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Host service mounted by the `thinking-translated` loader row.
+ * Host service mounted by the `thinking-translation` loader row.
  *
  * Owns the translation cache, the preference document and every HTTP route
  * the browser half talks to. Routes are rebuilt on each mount, so a hot
  * reinstall picks up changed handlers without a process restart.
  */
-export class ThinkingTranslatedHost extends ServiceClass {
+export class ThinkingTranslationHost extends ServiceClass {
   constructor(ctx) {
-    super(ctx, 'thinkingTranslatedHost');
+    super(ctx, 'thinkingTranslationHost');
     /** @type {Map<string, string>} provider\u0000target\u0000text -> translation */
     this.cache = new Map();
     /** @type {typeof DEFAULT_PREFERENCES} */
@@ -305,7 +305,7 @@ export class ThinkingTranslatedHost extends ServiceClass {
     if (typeof this.ctx.effect === 'function') {
       this.ctx.effect(
         () => () => { this.unmountRoutes(); },
-        'dsh-thinking-translated: /api/thinking-translated/* routes',
+        'dsh-thinking-translation: /api/thinking-translation/* routes',
       );
     }
   }
@@ -341,7 +341,7 @@ export class ThinkingTranslatedHost extends ServiceClass {
       await writeFile(temporary, `${JSON.stringify(this.preferences, null, 2)}\n`, 'utf8');
       await rename(temporary, path);
     } catch (error) {
-      this.ctx.logger?.warn?.('thinking-translated: could not persist preferences: %s', String(error));
+      this.ctx.logger?.warn?.('thinking-translation: could not persist preferences: %s', String(error));
     }
   }
 
@@ -400,7 +400,7 @@ export class ThinkingTranslatedHost extends ServiceClass {
       webServer = undefined;
     }
     if (webServer === undefined || typeof webServer.register !== 'function') {
-      this.ctx.logger?.warn?.('thinking-translated: no webServer service; the browser half cannot reach the translator');
+      this.ctx.logger?.warn?.('thinking-translation: no webServer service; the browser half cannot reach the translator');
       return;
     }
 
@@ -421,7 +421,7 @@ export class ThinkingTranslatedHost extends ServiceClass {
       } catch (error) {
         const statusCode = typeof error?.statusCode === 'number' ? error.statusCode : 500;
         const code = typeof error?.code === 'string' ? error.code : 'INTERNAL';
-        if (statusCode >= 500) this.ctx.logger?.warn?.('thinking-translated: %s', String(error?.stack ?? error));
+        if (statusCode >= 500) this.ctx.logger?.warn?.('thinking-translation: %s', String(error?.stack ?? error));
         sendJson(res, statusCode, { ok: false, error: { code, message: String(error?.message ?? error) } });
       }
     };
@@ -497,4 +497,4 @@ function sanitizePreferences(input) {
   return out;
 }
 
-export default ThinkingTranslatedHost;
+export default ThinkingTranslationHost;
