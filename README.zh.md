@@ -26,14 +26,15 @@ Thinking ▸ The user wants a SQL migration that keeps the old index usable …
 ## 安装
 
 ```bash
-# 从 npm
-dsh plugin --profile web add dsh-thinking-translation
+# 从 Release 上的 tarball 装（现在就能用）
+dsh plugin --profile web add \
+  https://github.com/2426770445/dsh-thinking-translation/releases/download/v1.0.0/dsh-thinking-translation-1.0.0.tgz
 
-# 从 git 仓库
+# 从 git 仓库装
 dsh plugin --profile web add github:2426770445/dsh-thinking-translation
 
-# 本地目录（开发用）
-dsh plugin --profile web add link:/absolute/path/to/dsh-thinking-translation
+# 从 npm 装（包发布之后可用）
+dsh plugin --profile web add dsh-thinking-translation
 ```
 
 因为包清单里声明了 `dsh.bundle.patch`，`dsh plugin add` 会在安装的同时把它
