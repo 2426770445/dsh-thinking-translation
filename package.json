@@ -63,7 +63,10 @@
       ]
     },
     "marketplace": {
-      "profiles": ["web", "desktop"],
+      "profiles": [
+        "web",
+        "desktop"
+      ],
       "requiresBuildApproval": false,
       "requiresRestart": true,
       "manualSteps": false
