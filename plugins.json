@@ -21,8 +21,8 @@
         "zh": "翻译插件：把 DeepSeek Harness 展开的思考过程（reasoning / thinking / 思维链）正文就地翻译成中文或其他目标语言，一键切回原文。用免费的 Bing 或 Google 接口，不需要 API Key、不产生计费，按段落缓存译文；支持思维链中英对照阅读。宿主路由接入 DSH 自身准入（0.3.x 校验 owner Peer，0.2.x 走 connection 围栏），适配 DSH 0.2.2-rc.5 至 0.3.x。"
       },
       "npm": null,
-      "git": "git+https://github.com/2426770445/dsh-thinking-translation.git#0000000000000000000000000000000000000000",
-      "install": "git+https://github.com/2426770445/dsh-thinking-translation.git#0000000000000000000000000000000000000000",
+      "git": "git+https://github.com/2426770445/dsh-thinking-translation.git#0806e9b96631a3b205c16b93716fb6e9f2cc8213",
+      "install": "git+https://github.com/2426770445/dsh-thinking-translation.git#0806e9b96631a3b205c16b93716fb6e9f2cc8213",
       "keywords": [
         "翻译",
         "中英",
