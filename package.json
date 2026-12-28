@@ -1,6 +1,6 @@
 {
   "name": "dsh-thinking-translation",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Translate the model's thinking (reasoning / CoT) into your own language, in place, inside DeepSeek Harness. 把模型的思考过程就地翻译成中文（或任意目标语言）。",
   "type": "module",
   "main": "index.js",
@@ -48,7 +48,7 @@
     "displayName": "思考翻译 / Thinking Translator",
     "description": "把模型展开的思考过程就地翻译成中文，随时可切回原文；不改动模型输出，不写入会话内容。Translate expanded reasoning text in place and switch back to the original at any time.",
     "engines": {
-      "dsh": ">=0.2.0-rc.2 <0.3.0"
+      "dsh": ">=0.2.2-rc.5 <0.4.0-0"
     },
     "homepage": "https://github.com/2426770445/dsh-thinking-translation",
     "repository": "https://github.com/2426770445/dsh-thinking-translation",
@@ -58,8 +58,9 @@
     "client": {
       "platform": "web",
       "inject": [
-        "@deepseek-ai/dsh-client-ui-settings",
-        "@deepseek-ai/dsh-client-ui-conversation"
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings"
       ]
     },
     "marketplace": {

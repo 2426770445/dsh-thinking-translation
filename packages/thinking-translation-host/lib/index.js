@@ -8,7 +8,15 @@
  *   - preference persistence in the profile home (thinking-translation.json)
  *
  * Deliberately self-contained: no dependency on any experimental DSH package,
- * so the bundle installs and runs on any 0.2.x profile.
+ * so the bundle installs and runs on DSH 0.2.2-rc.5 through 0.3.x.
+ *
+ * Route admission is version-adaptive:
+ *   - DSH 0.3.x hands an admitted Peer (third handler argument) to routes with
+ *     `auth: 'required'`; only an owner principal is served.
+ *   - DSH 0.2.x calls handlers with (req, res) only and dispatches
+ *     `webServer.register` routes ahead of `/api` admission, so the plugin
+ *     asks the `connection` service (`requestRejection`) for the Host's own
+ *     Origin/Peer verdict. No verdict source means fail closed.
  */
 
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
@@ -219,13 +227,40 @@ function sendJson(res, status, body) {
 }
 
 /**
+ * Host admission verdict for one route request, or undefined when admitted.
+ *
+ * - DSH 0.3.x: WebServer.authorize admits the route (`auth: 'required'`) and
+ *   passes the Peer; only the owner principal may use these routes.
+ * - DSH 0.2.x: `webServer.register` handlers are dispatched before the Host's
+ *   `/api` authorization middleware, so ask `connection.requestRejection`
+ *   (the same fence the Host applies to its own routes). No fence, no service.
+ */
+function hostAdmissionError(ctx, req, peer) {
+  if (peer !== undefined) {
+    return peer.principal?.kind === 'owner' ? undefined : httpError(403, 'OWNER_REQUIRED', 'owner access required');
+  }
+  let connection;
+  try {
+    connection = ctx.get('connection');
+  } catch {
+    connection = undefined;
+  }
+  if (connection !== undefined && typeof connection.requestRejection === 'function') {
+    const rejection = connection.requestRejection(req);
+    if (rejection === undefined) return undefined;
+    const statusCode = typeof rejection === 'number' ? rejection : 403;
+    return httpError(statusCode, 'HOST_REJECTED', `connection policy rejected the request (${String(statusCode)})`);
+  }
+  return httpError(503, 'HOST_ADMISSION_UNAVAILABLE', 'this Host cannot authenticate requests to the translator routes');
+}
+
+/**
  * Reject a request whose declared origin is not this server.
  *
- * `webServer.register` handlers are dispatched before the Host's `/api`
- * authorization middleware, so the plugin owns its own cross-site guard. A
- * same-origin `fetch` from the Harness page always carries `Origin`; a
- * cross-site page can only lie about it through a browser bug, because the
- * comparison is against the `Host` header the browser itself sets.
+ * Defense in depth on top of `hostAdmissionError`: a same-origin `fetch` from
+ * the Harness page always carries `Origin`; a cross-site page can only lie
+ * about it through a browser bug, because the comparison is against the
+ * `Host` header the browser itself sets.
  */
 export function assertSameOrigin(req) {
   const declared = req.headers.origin ?? req.headers.referer;
@@ -404,12 +439,12 @@ export class ThinkingTranslationHost extends ServiceClass {
       return;
     }
 
-    const guard = (handler) => async (req, res) => {
+    const guard = (handler) => async (req, res, peer) => {
       try {
-        // Routes registered through `webServer.register` sit outside the Host's
-        // own `/api` authorization gate, so this plugin does its own origin
-        // check: a request that names an `Origin` (or `Referer`) must name this
-        // very server, which no cross-site page can forge.
+        // Host admission first: 0.3.x Peer (owner only) or 0.2.x connection
+        // fence. Then this plugin's own origin and CSRF-header checks.
+        const denied = hostAdmissionError(this.ctx, req, peer);
+        if (denied !== undefined) throw denied;
         assertSameOrigin(req);
         if (req.method !== 'GET' && req.method !== 'HEAD') {
           if (req.headers[PLUGIN_HEADER] !== PLUGIN_HEADER_VALUE) {
@@ -429,6 +464,7 @@ export class ThinkingTranslationHost extends ServiceClass {
     this.route(webServer, {
       kind: 'exact',
       path: `${ROUTE_PREFIX}/health`,
+      auth: 'required',
       handler: guard(async (_req, res) => {
         await this.ensureLoaded();
         sendJson(res, 200, { ok: true, data: { version: 1, providers: PROVIDERS.map((p) => p.id) } });
@@ -438,6 +474,7 @@ export class ThinkingTranslationHost extends ServiceClass {
     this.route(webServer, {
       kind: 'exact',
       path: `${ROUTE_PREFIX}/prefs`,
+      auth: 'required',
       handler: guard(async (req, res) => {
         await this.ensureLoaded();
         if (req.method === 'POST') {
@@ -455,6 +492,7 @@ export class ThinkingTranslationHost extends ServiceClass {
     this.route(webServer, {
       kind: 'exact',
       path: `${ROUTE_PREFIX}/translate`,
+      auth: 'required',
       handler: guard(async (req, res) => {
         if (req.method !== 'POST') throw httpError(405, 'METHOD_NOT_ALLOWED', 'use POST');
         const body = await readJsonBody(req);

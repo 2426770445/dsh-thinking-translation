@@ -28,7 +28,7 @@ Thinking ▸ The user wants a SQL migration that keeps the old index usable …
 ```bash
 # 从 Release 上的 tarball 装（现在就能用）
 dsh plugin --profile web add \
-  https://github.com/2426770445/dsh-thinking-translation/releases/download/v1.0.0/dsh-thinking-translation-1.0.0.tgz
+  https://github.com/2426770445/dsh-thinking-translation/releases/download/v1.2.0/dsh-thinking-translation-1.2.0.tgz
 
 # 从 git 仓库装
 dsh plugin --profile web add github:2426770445/dsh-thinking-translation
@@ -60,7 +60,7 @@ dsh plugin --profile web add dsh-thinking-translation
 
 ## 接口
 
-宿主半边在 Harness 同源下提供三个路由，受会话 cookie 与 CSRF 头保护：
+宿主半边在 Harness 同源下提供三个路由，受 DSH 宿主准入、会话 cookie 与 CSRF 头保护：
 
 | 路由 | 方法 | 用途 |
 | --- | --- | --- |
@@ -68,15 +68,28 @@ dsh plugin --profile web add dsh-thinking-translation
 | `/api/thinking-translation/prefs` | GET / POST | 读取或合并写入偏好文档 |
 | `/api/thinking-translation/translate` | POST | `{ text, provider?, targetLanguage? }` → `{ text, provider, targetLanguage, cached }` |
 
-非 `GET` 请求必须带 `x-dsh-plugin: thinking-translation`；任何请求只要 `Origin` / `Referer`
+宿主准入按版本自适应：
+
+- **DSH 0.3.x** — 三条路由都声明 `auth: 'required'`，由宿主 WebServer 先完成鉴权并把通过准入的
+  Peer 作为第三个参数传给 handler；handler 只服务 `peer.principal.kind === 'owner'`，
+  其它 principal 返回 `403 OWNER_REQUIRED`，未登录的浏览器在进入 handler 之前就会收到宿主自己的
+  `401` / `403` / `503`。
+- **DSH 0.2.x** — `webServer.register` 的路由先于宿主 `/api` 准入门派发，因此插件直接调用宿主的
+  `connection.requestRejection(req)`（与宿主自用路由同一套 Origin/Peer 围栏），其 `401` / `403`
+  以 `HOST_REJECTED` 返回。既没有 Peer 也没有可用的判定来源时默认拒绝，返回
+  `503 HOST_ADMISSION_UNAVAILABLE`。
+
+在此之上，非 `GET` 请求必须带 `x-dsh-plugin: thinking-translation`；任何请求只要 `Origin` / `Referer`
 与它到达时的 `Host` 不一致都会被拒绝。响应统一为
 `{ ok: true, data }` 或 `{ ok: false, error: { code, message } }`，错误码包括
 `EMPTY_TEXT`、`TEXT_LIMIT`、`UNKNOWN_PROVIDER`、`CSRF_HEADER_REQUIRED`、
-`ORIGIN_REJECTED`、`UPSTREAM_TIMEOUT`、`UPSTREAM_TOO_LARGE`、`UPSTREAM_INVALID`。
+`ORIGIN_REJECTED`、`HOST_REJECTED`、`OWNER_REQUIRED`、`HOST_ADMISSION_UNAVAILABLE`、
+`UPSTREAM_TIMEOUT`、`UPSTREAM_TOO_LARGE`、`UPSTREAM_INVALID`。
 
 ## 兼容性
 
-- 需要 DSH `>= 0.2.0-rc.2`、Node `>= 20`，支持 `web` 与 `desktop` 两种 profile。
+- 需要 DSH `>= 0.2.2-rc.5 < 0.4.0-0`、Node `>= 20`，支持 `web` 与 `desktop` 两种 profile；
+  已在 DSH `0.2.2-rc.5` 与 `0.3.0-rc.4` 上验证。
 - 注册到 `conversation.chat.reasoning.body`，优先级**低于官方渲染器**，
   因此只替换思考正文，不碰其它槽位；卸载后官方渲染立刻回来。
 - 与官方 `@deepseek-ai/dsh-experimental-cot-translation` bundle 会争同一个思考正文槽位，

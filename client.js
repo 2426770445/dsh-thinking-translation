@@ -9,9 +9,13 @@
  * What it does:
  *   - replaces the expanded reasoning body with a translator-aware renderer
  *     (`conversation.chat.reasoning.body`, priority 10 < the shipped 100);
- *   - translates paragraph by paragraph through the Host half's
- *     `POST /api/thinking-translation/translate`, keeping the untranslated tail intact while
- *     the model is still streaming;
+ *   - fragments reasoning exactly like the shipped DSH translator
+ *     (0.2.2 and 0.3.x: `{ text, suffix, complete }`, original whitespace kept
+ *     byte for byte) and translates fragment by fragment through the Host
+ *     half's `POST /api/thinking-translation/translate`, keeping the
+ *     untranslated tail intact while the model is still streaming;
+ *   - owns one lifetime AbortController per body, caches by fragment text,
+ *     and stops on failure until the operator presses Retry;
  *   - always keeps the original one click away;
  *   - adds a `thinking-translation` settings section that writes the preference document.
  *
@@ -47,10 +51,14 @@ window.__ModuleLoader__.load({
     const BODY_PRIORITY = 10;
     const SETTINGS_ORDER = 35;
 
-    /** Paragraph separator, identical to the one the shipped reasoning row uses. */
-    const SEPARATOR = /\r?\n(?:[\t ]*\r?\n)+/g;
-
     const FALLBACK_LIMIT = 4000;
+    const FALLBACK_PREFERENCES = Object.freeze({
+      provider: 'bing',
+      targetLanguage: 'zh-Hans',
+      autoTranslate: true,
+      showTranslatedByDefault: true,
+      maxTextChars: FALLBACK_LIMIT,
+    });
 
     const MESSAGES = {
       en: {
@@ -185,9 +193,29 @@ window.__ModuleLoader__.load({
       return preferencesPromise;
     }
 
-    /** Drop the memoized document so the next reader sees a settings change. */
+    const preferenceListeners = new Set();
+
+    /** Subscribe a mounted body to preference changes; returns the unsubscriber. */
+    function subscribePreferences(listener) {
+      preferenceListeners.add(listener);
+      return () => {
+        preferenceListeners.delete(listener);
+      };
+    }
+
+    /**
+     * Drop the memoized document so the next reader sees a settings change,
+     * and wake every already-mounted body so it re-reads and rebuilds.
+     */
     function invalidatePreferences() {
       preferencesPromise = undefined;
+      for (const listener of [...preferenceListeners]) {
+        try {
+          listener();
+        } catch {
+          // One broken subscriber must not block the save acknowledgement.
+        }
+      }
     }
 
     /* ---------------------------------------------------------------- */
@@ -195,46 +223,46 @@ window.__ModuleLoader__.load({
     /* ---------------------------------------------------------------- */
 
     /**
-     * Split reasoning into translatable fragments.
+     * Split reasoning into translatable fragments (DSH 0.2.2 / 0.3.x contract).
      *
-     * Paragraph breaks are the natural boundary; a paragraph longer than the
-     * per-request budget is cut at a space (never inside a surrogate pair) and
-     * the still-streaming tail is marked incomplete so it is never sent as a
-     * truncated half-sentence.
+     * Same algorithm as the shipped `@deepseek-ai/dsh-experimental-client-ui-cot-translation`
+     * `reasoningFragments` (identical in 0.2.2 and 0.3.0): every fragment carries the trailing `suffix`
+     * (paragraph separator or the whitespace swallowed by a size cut) that the
+     * renderer re-appends verbatim, so translated output keeps the original
+     * layout byte for byte. A paragraph longer than the per-request budget is
+     * cut at a space, never inside a surrogate pair; the still-streaming tail
+     * is marked incomplete so it is shown untranslated and never sent.
      *
      * @param text - full reasoning text as the row received it.
      * @param running - whether the model is still emitting.
      * @param maxChars - per-request character budget.
-     * @returns ordered fragments with their completeness flag.
+     * @returns ordered fragments: `{ text, suffix, complete }`.
      */
     function reasoningFragments(text, running, maxChars) {
       const limit = Number.isFinite(maxChars) && maxChars > 0 ? Math.floor(maxChars) : FALLBACK_LIMIT;
       const fragments = [];
-      const push = (chunk, complete) => {
-        if (chunk.trim() !== '') fragments.push({ text: chunk, complete });
-      };
-
+      const separator = /\r?\n(?:[\t ]*\r?\n)+/g;
       let start = 0;
-      SEPARATOR.lastIndex = 0;
-      let match;
-      while ((match = SEPARATOR.exec(text)) !== null) {
-        push(text.slice(start, match.index), true);
+      for (;;) {
+        const match = separator.exec(text);
+        let remaining = text.slice(start, match?.index ?? text.length);
+        while (remaining.length > limit) {
+          let cut = limit;
+          const code = remaining.charCodeAt(cut - 1);
+          if (code >= 0xd800 && code <= 0xdbff) cut -= 1;
+          if (cut <= 0) cut = limit;
+          const whitespace = remaining.slice(0, cut).search(/\s+\S*$/);
+          if (whitespace > 0) cut = whitespace;
+          const source = remaining.slice(0, cut);
+          remaining = remaining.slice(cut);
+          const suffix = remaining.match(/^\s+/)?.[0] ?? '';
+          remaining = remaining.slice(suffix.length);
+          fragments.push({ text: source, suffix, complete: true });
+        }
+        fragments.push({ text: remaining, suffix: match?.[0] ?? '', complete: match !== null || !running });
+        if (match === null) return fragments;
         start = match.index + match[0].length;
       }
-
-      let remaining = text.slice(start);
-      while (remaining.length > limit) {
-        let cut = limit;
-        const code = remaining.charCodeAt(cut - 1);
-        if (code >= 0xd800 && code <= 0xdbff) cut -= 1;
-        if (cut <= 0) cut = limit;
-        const boundary = remaining.slice(0, cut).search(/\s+\S*$/);
-        if (boundary > 0) cut = boundary;
-        push(remaining.slice(0, cut), true);
-        remaining = remaining.slice(cut);
-      }
-      push(remaining, !running);
-      return fragments;
     }
 
     /* ---------------------------------------------------------------- */
@@ -242,11 +270,16 @@ window.__ModuleLoader__.load({
     /* ---------------------------------------------------------------- */
 
     /**
-     * Serial translation of one reasoning body.
+     * Serial translation of one reasoning body (same lifecycle as the shipped
+     * translator in DSH 0.2.2 and 0.3.x).
      *
-     * Owns a single AbortController, a text-keyed cache and a pending flag. A
-     * new `update` supersedes the previous snapshot; in-flight work for text
-     * that is no longer wanted is aborted rather than awaited.
+     * One AbortController lives for the whole body and is aborted on dispose.
+     * `update` recomputes fragments, emits, and starts a drain if none is
+     * running. A failed request sets `failed` and parks the driver; streaming
+     * updates keep showing the original and do not silently retry until the
+     * operator calls `retry`. A drain keeps fetching whatever complete
+     * fragment is still uncached after each response, so newly arrived
+     * paragraphs join the same run without a second queue.
      */
     class ReasoningTranslation {
       constructor(options) {
@@ -255,82 +288,66 @@ window.__ModuleLoader__.load({
         this.maxTextChars = options.maxTextChars;
         this.publish = options.publish;
         this.cache = new Map();
-        this.controller = undefined;
-        this.disposed = false;
-        this.queue = undefined;
-        this.wanted = '';
-        this.wantedRunning = false;
+        this.controller = new AbortController();
+        this.fragments = [];
         this.failed = false;
         this.pending = false;
       }
 
       /** Feed a new snapshot of the reasoning text. */
       update(text, running) {
-        this.wanted = text;
-        this.wantedRunning = running;
-        this.failed = false;
-        this.schedule();
+        this.fragments = reasoningFragments(text, running, this.maxTextChars);
+        this.emit();
+        void this.run();
       }
 
       /** Retry after a failed request, clearing only the failure flag. */
       retry() {
         this.failed = false;
-        this.schedule();
+        void this.run();
       }
 
       dispose() {
-        this.disposed = true;
-        this.controller?.abort();
+        this.controller.abort();
       }
 
-      schedule() {
-        if (this.disposed) return;
-        // One drain at a time; the drain re-checks the wanted text after every
-        // request, so newly arrived paragraphs are picked up without a second
-        // queue.
-        if (this.queue !== undefined) return;
-        this.queue = this.run()
-          .catch(() => {
-            this.failed = true;
-          })
-          .finally(() => {
-            this.queue = undefined;
-            if (this.disposed) return;
-            this.emit();
-            if (this.hasWork()) this.schedule();
-          });
-      }
-
-      /** Fragments still needing a request under the current snapshot. */
-      hasWork() {
-        const fragments = reasoningFragments(this.wanted, this.wantedRunning, this.maxTextChars);
-        return fragments.some((fragment) => fragment.complete && !this.cache.has(fragment.text));
+      isDisposed() {
+        return this.controller.signal.aborted;
       }
 
       emit() {
-        if (this.disposed) return;
-        const fragments = reasoningFragments(this.wanted, this.wantedRunning, this.maxTextChars);
-        const display = fragments
-          .map((fragment) => this.cache.get(fragment.text) ?? fragment.text)
-          .join('\n\n');
+        if (this.isDisposed()) return;
+        const text = this.fragments
+          .map((fragment) => {
+            const content = fragment.complete
+              ? this.cache.get(fragment.text) ?? fragment.text
+              : fragment.text;
+            return content + fragment.suffix;
+          })
+          .join('');
         this.publish({
-          text: display,
+          text,
           pending: this.pending,
           failed: this.failed,
-          translated: fragments.some((fragment) => this.cache.has(fragment.text)),
+          translated: this.fragments.some((fragment) => fragment.complete && this.cache.has(fragment.text)),
         });
       }
 
+      /** Next translatable fragment under the current snapshot. */
+      nextFragment() {
+        return this.fragments.find(
+          (fragment) => fragment.complete && fragment.text.trim() !== '' && !this.cache.has(fragment.text),
+        );
+      }
+
       async run() {
-        const fragments = reasoningFragments(this.wanted, this.wantedRunning, this.maxTextChars);
-        for (const fragment of fragments) {
-          if (this.disposed) return;
-          if (!fragment.complete) continue;
-          if (this.cache.has(fragment.text)) continue;
-          this.controller = new AbortController();
-          this.pending = true;
-          this.emit();
-          try {
+        if (this.pending || this.failed || this.isDisposed()) return;
+        let fragment = this.nextFragment();
+        if (fragment === undefined) return;
+        this.pending = true;
+        this.emit();
+        try {
+          while (fragment !== undefined) {
             const data = await callHost(
               '/translate',
               {
@@ -343,23 +360,35 @@ window.__ModuleLoader__.load({
               },
               this.controller.signal,
             );
-            if (this.disposed) return;
-            if (typeof data?.text === 'string' && data.text !== '') {
-              this.cache.set(fragment.text, data.text);
-              this.emit();
-            }
-          } finally {
-            this.pending = false;
-            this.controller = undefined;
+            if (this.isDisposed()) return;
+            const translated = typeof data?.text === 'string' && data.text !== '' ? data.text : fragment.text;
+            this.cache.set(fragment.text, translated);
+            this.emit();
+            fragment = this.nextFragment();
           }
+        } catch {
+          if (!this.isDisposed()) this.failed = true;
+        } finally {
+          this.pending = false;
+          this.emit();
         }
-        this.failed = false;
       }
     }
 
     /* ---------------------------------------------------------------- */
     /*  Reasoning body                                                   */
     /* ---------------------------------------------------------------- */
+
+    /** Map the browser UI language onto a provider-friendly target code. */
+    function resolveAutoLanguage() {
+      const raw = (typeof navigator !== 'undefined' && navigator.language) || 'zh-Hans';
+      const lower = raw.toLowerCase();
+      if (lower.startsWith('zh-tw') || lower.startsWith('zh-hk') || lower.startsWith('zh-mo') || lower.startsWith('zh-hant')) {
+        return 'zh-Hant';
+      }
+      if (lower.startsWith('zh')) return 'zh-Hans';
+      return raw.split('-')[0];
+    }
 
     /** Render the reasoning markdown through the Chat-owned Content Factory. */
     function renderContent(props, text, running) {
@@ -379,21 +408,27 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         let alive = true;
-        readPreferences()
-          .then((value) => {
-            if (alive) setPreferences(value);
-          })
-          .catch(() => {
-            if (alive) setPreferences({ provider: 'bing', targetLanguage: 'zh-Hans', autoTranslate: true, showTranslatedByDefault: true, maxTextChars: FALLBACK_LIMIT });
-          });
+        const load = () => {
+          readPreferences()
+            .then((value) => {
+              if (alive) setPreferences(value);
+            })
+            .catch(() => {
+              if (alive) setPreferences(FALLBACK_PREFERENCES);
+            });
+        };
+        load();
+        const release = subscribePreferences(load);
         return () => {
           alive = false;
+          release();
         };
       }, []);
 
       const enabled = preferences?.autoTranslate !== false;
       const provider = preferences?.provider ?? 'bing';
-      const targetLanguage = preferences?.targetLanguage ?? 'zh-Hans';
+      const preferredLanguage = preferences?.targetLanguage ?? 'zh-Hans';
+      const targetLanguage = preferredLanguage === 'auto' ? resolveAutoLanguage() : preferredLanguage;
       const maxTextChars = preferences?.maxTextChars ?? FALLBACK_LIMIT;
 
       useEffect(() => {
@@ -410,7 +445,6 @@ window.__ModuleLoader__.load({
           publish: setState,
         });
         driver.current = translation;
-        translation.update(text ?? '', Boolean(running));
         return () => {
           translation.dispose();
           driver.current = undefined;
@@ -422,16 +456,12 @@ window.__ModuleLoader__.load({
       }, [text, running, enabled, provider, targetLanguage, maxTextChars]);
 
       const preferTranslated = preferences?.showTranslatedByDefault !== false;
-      // Follow the preference until the operator pins a view, and always fall
-      // back to the original while nothing has been translated yet.
+      // Follow the preference until the operator pins a view; fall back to the
+      // original while nothing has been translated yet or the last request failed.
       const original = pinnedOriginal ?? (!enabled || !preferTranslated);
-      const viewIsOriginal = original || !state.translated;
+      const viewIsOriginal = original || !state.translated || state.failed;
       const display = viewIsOriginal ? text ?? '' : state.text;
-      const label = state.failed
-        ? t('translationFailed')
-        : viewIsOriginal
-          ? t('showTranslated')
-          : t('showOriginal');
+      const label = viewIsOriginal ? t('showTranslated') : t('showOriginal');
 
       return h(
         'div',
@@ -457,6 +487,7 @@ window.__ModuleLoader__.load({
             label,
           ),
           state.pending ? h('span', { className: 'cz-badge' }, t('translating')) : null,
+          state.failed ? h('span', { className: 'cz-badge cz-failed' }, t('translationFailed')) : null,
           state.failed
             ? h(
                 'button',
@@ -500,7 +531,12 @@ window.__ModuleLoader__.load({
             if (alive) setDraft(value);
           })
           .catch(() => {
-            if (alive) setDraft({ provider: 'bing', targetLanguage: 'zh-Hans', autoTranslate: true, showTranslatedByDefault: true, maxTextChars: FALLBACK_LIMIT, providers: [{ id: 'bing', label: 'Bing' }, { id: 'google', label: 'Google' }] });
+            if (alive) {
+              setDraft({
+                ...FALLBACK_PREFERENCES,
+                providers: [{ id: 'bing', label: 'Bing' }, { id: 'google', label: 'Google' }],
+              });
+            }
           });
         return () => {
           alive = false;
@@ -553,7 +589,7 @@ window.__ModuleLoader__.load({
         ),
         h(
           Field,
-          { label: t('target'), hint: 'zh-Hans / zh-Hant / ja / en …' },
+          { label: t('target'), hint: 'auto / zh-Hans / zh-Hant / ja / en …' },
           h('input', {
             className: 'cz-input',
             value: draft.targetLanguage,
@@ -617,6 +653,7 @@ window.__ModuleLoader__.load({
 .cz-toggle:hover:not(:disabled) { opacity: 1; }
 .cz-toggle:disabled { cursor: default; opacity: .45; }
 .cz-badge { opacity: .6; }
+.cz-failed { opacity: .9; }
 .cz-retry { margin-left: 4px; }
 .cz-plain { white-space: pre-wrap; word-break: break-word; }
 .cz-section { display: flex; flex-direction: column; gap: 14px; padding: 4px 0 24px; }
@@ -678,6 +715,7 @@ window.__ModuleLoader__.load({
     exports.ThinkingTranslationBody = ThinkingTranslationBody;
     exports.ThinkingTranslationSettings = ThinkingTranslationSettings;
     exports.reasoningFragments = reasoningFragments;
+    exports.ReasoningTranslation = ReasoningTranslation;
 
     return module.exports;
   },

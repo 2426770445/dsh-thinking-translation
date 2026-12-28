@@ -35,7 +35,7 @@ Thinking ▸ The user wants a SQL migration that keeps the old index usable …
 ```bash
 # from the release tarball (works today)
 dsh plugin --profile web add \
-  https://github.com/2426770445/dsh-thinking-translation/releases/download/v1.0.0/dsh-thinking-translation-1.0.0.tgz
+  https://github.com/2426770445/dsh-thinking-translation/releases/download/v1.2.0/dsh-thinking-translation-1.2.0.tgz
 
 # from a git checkout
 dsh plugin --profile web add github:2426770445/dsh-thinking-translation
@@ -69,7 +69,7 @@ delete, safe to copy between machines.
 ## Endpoints
 
 The host half serves three routes under the Harness origin, protected by the
-session cookie and a CSRF header:
+DSH host admission gate, the session cookie and a CSRF header:
 
 | Route | Method | Purpose |
 | --- | --- | --- |
@@ -77,16 +77,32 @@ session cookie and a CSRF header:
 | `/api/thinking-translation/prefs` | GET / POST | read or merge-write the preference document |
 | `/api/thinking-translation/translate` | POST | `{ text, provider?, targetLanguage? }` → `{ text, provider, targetLanguage, cached }` |
 
-Non-`GET` requests must send `x-dsh-plugin: thinking-translation`, and every request whose
-`Origin` / `Referer` disagrees with the `Host` it arrived on is refused.
+Host admission is version-adaptive:
+
+- **DSH 0.3.x** — every route registers `auth: 'required'`, so the Host's
+  WebServer authenticates the request first and passes the admitted Peer. The
+  handler serves only `peer.principal.kind === 'owner'`; any other principal
+  gets `403 OWNER_REQUIRED`, and an unauthenticated browser gets the Host's own
+  `401` / `403` / `503` before the handler runs.
+- **DSH 0.2.x** — `webServer.register` routes are dispatched before the Host's
+  `/api` gate, so the plugin calls the Host's `connection.requestRejection(req)`
+  (the same Origin/Peer fence the Host uses) and answers its `401` / `403` as
+  `HOST_REJECTED`. If neither a verdict source nor a Peer exists, the route
+  fails closed with `503 HOST_ADMISSION_UNAVAILABLE`.
+
+On top of that, non-`GET` requests must send `x-dsh-plugin: thinking-translation`,
+and every request whose `Origin` / `Referer` disagrees with the `Host` it arrived
+on is refused.
 Responses are always `{ ok: true, data }` or
 `{ ok: false, error: { code, message } }`; error codes are `EMPTY_TEXT`,
 `TEXT_LIMIT`, `UNKNOWN_PROVIDER`, `CSRF_HEADER_REQUIRED`, `ORIGIN_REJECTED`,
+`HOST_REJECTED`, `OWNER_REQUIRED`, `HOST_ADMISSION_UNAVAILABLE`,
 `UPSTREAM_TIMEOUT`, `UPSTREAM_TOO_LARGE`, `UPSTREAM_INVALID`.
 
 ## Compatibility
 
-- Requires DSH `>= 0.2.0-rc.2`, Node `>= 20`, profiles `web` and `desktop`.
+- Requires DSH `>= 0.2.2-rc.5 < 0.4.0-0`, Node `>= 20`, profiles `web` and `desktop`.
+  Verified against DSH `0.2.2-rc.5` and `0.3.0-rc.4`.
 - Registers into `conversation.chat.reasoning.body` with a **lower priority than
   the shipped renderer**, so it replaces that body without touching any other
   slot. Uninstall and the shipped renderer comes back.
